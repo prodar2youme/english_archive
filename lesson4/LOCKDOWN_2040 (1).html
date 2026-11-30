@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOCKDOWN 2040</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Orbit&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 긴장감 있는 SF 방탈출, 시스템 경고음과 낡은 음성 기록
+   IDEA: 정전된 2040 연구동의 관제 화면 — 비상 배터리가 닳아 가는 VR 세계
+   PICTURE: 320×180 도트 장면(교실·로비·연구실 3곳·제어실)을 캔버스에 직접 그림
+   COLOUR and TYPE: 밤의 청록·검정 바탕, 경고 빨강, 회복의 초록, 녹음 기록 호박색 / DotGothic16 + Orbit
+   LAYOUT: 16:9 화면 하나에 HUD·대화창·문제창을 겹쳐 띄움 */
+:root{color-scheme:dark;--bg:#05080b;--ink:#e8f1ee;--sys:#6be4ff;--rec:#ffb347;--ok:#7cff6b;--bad:#ff5a5a;--panel:rgba(6,12,16,.94)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+body{display:grid;place-items:center;font-family:"DotGothic16","Orbit",sans-serif}
+#stage{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;container-type:inline-size;background:#000;box-shadow:0 0 0 3px #1c2a30,0 0 0 6px #0b1216,0 0 40px rgba(107,228,255,.12);overflow:hidden;user-select:none;-webkit-user-select:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#stage.shake{animation:shake .35s steps(4) 2}
+@keyframes shake{0%{transform:translate(0,0)}25%{transform:translate(-1cqw,.4cqw)}50%{transform:translate(.8cqw,-.5cqw)}75%{transform:translate(-.5cqw,-.3cqw)}100%{transform:translate(0,0)}}
+.layer{position:absolute;inset:0}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sys);outline-offset:2px}
+
+/* HUD */
+#hud{position:absolute;left:0;right:0;top:0;height:7.2cqw;display:flex;align-items:center;gap:2cqw;padding:0 1.6cqw;background:linear-gradient(#000c,#0000);font-size:clamp(11px,1.7cqw,22px);pointer-events:none}
+.bat{display:flex;align-items:center;gap:2cqw}
+.bicon{position:relative;width:9cqw;height:3cqw;border:.4cqw solid #cfe;padding:.3cqw}
+.bicon::after{content:"";position:absolute;right:-1.1cqw;top:.7cqw;width:.6cqw;height:1cqw;background:#cfe}
+#bfill{display:block;height:100%;width:100%;background:var(--ok);transition:width .3s}
+#btime{font-size:clamp(13px,2.2cqw,28px);letter-spacing:.05em}
+#hud.low #bfill{background:var(--bad)}#hud.low #btime{color:var(--bad);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+#hroom{flex:1;text-align:center;color:#bcd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recs{display:flex;gap:.8cqw;align-items:center}
+.recs .lbl{color:#89a;font-size:.8em}
+.rec{width:4.6cqw;height:3.4cqw;border:.3cqw solid #456;background:#0a1216;display:grid;place-items:center}
+.rec canvas{width:3.6cqw;height:2.4cqw;image-rendering:pixelated;filter:grayscale(1) brightness(.45)}
+.rec.on{border-color:var(--ok);box-shadow:0 0 1cqw rgba(124,255,107,.5)}.rec.on canvas{filter:none}
+.recs.flash .rec{animation:recf .25s steps(2) 6}
+@keyframes recf{50%{border-color:#fff;background:#2a4a2a}}
+#mute{pointer-events:auto;background:none;border:.3cqw solid #456;min-width:44px;min-height:32px;padding:0 .8cqw;font-size:.9em;color:#9ab}
+
+/* hint + toast */
+#hint{position:absolute;left:50%;top:8cqw;transform:translateX(-50%);background:rgba(0,0,0,.72);border:.3cqw solid var(--sys);color:var(--sys);padding:.6cqw 1.6cqw;font-size:clamp(11px,1.6cqw,20px);white-space:nowrap;pointer-events:none;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 1.4cqw rgba(107,228,255,.55)}}
+#toast{position:absolute;left:50%;top:13.5cqw;transform:translateX(-50%);width:min(86%,70cqw);background:var(--panel);border:.3cqw solid var(--ok);color:#dfffd8;padding:1cqw 1.6cqw;font-size:clamp(12px,1.75cqw,21px);line-height:1.5;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}#toast.bad{border-color:var(--bad);color:#ffd6d6}#toast.sys{border-color:var(--sys);color:#d7f7ff}
+
+/* dialog */
+#dlg{position:absolute;left:3cqw;right:3cqw;bottom:2.4cqw;min-height:13cqw;background:var(--panel);border:.4cqw solid #9ab;box-shadow:0 0 0 .3cqw #000,inset 0 0 0 .3cqw #1b2830;padding:2cqw 2.4cqw 2.2cqw;font-size:clamp(13px,2.05cqw,26px);line-height:1.6;cursor:pointer}
+#dname{position:absolute;left:2cqw;top:-2.6cqw;background:#9ab;color:#061014;padding:.2cqw 1.2cqw;font-size:.78em;letter-spacing:.04em}
+#dtext{white-space:pre-wrap;font-family:"Orbit","DotGothic16",sans-serif}
+#dnext{position:absolute;right:1.6cqw;bottom:.8cqw;font-size:.8em;color:#9ab;animation:bob .8s steps(2) infinite}
+@keyframes bob{50%{transform:translateY(.5cqw)}}
+#dlg.narr{border-color:#6c7a80}#dlg.narr #dname{display:none}#dlg.narr #dtext{color:#d8e0e2}
+#dlg.sys{border-color:var(--sys)}#dlg.sys #dname{background:var(--sys)}#dlg.sys #dtext{color:#d7f7ff}
+#dlg.guide{border-color:#9be7b0}#dlg.guide #dname{background:#9be7b0}
+#dlg.recd{border-color:var(--rec)}#dlg.recd #dname{background:var(--rec)}#dlg.recd #dtext{color:#ffe2b8}
+#wave{display:none;gap:.35cqw;align-items:flex-end;height:2cqw;margin-bottom:.8cqw}
+#dlg.recd #wave{display:flex}
+#wave i{width:.5cqw;background:var(--rec);animation:wv .6s ease-in-out infinite}
+@keyframes wv{0%,100%{height:20%}50%{height:100%}}
+
+/* question */
+#qm{position:absolute;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:3cqw}
+.qbox{width:min(100%,82cqw);max-height:100%;overflow:auto;background:#071114;border:.4cqw solid var(--sys);box-shadow:0 0 0 .3cqw #000,0 0 3cqw rgba(107,228,255,.25);padding:2cqw 2.6cqw;font-size:clamp(13px,1.95cqw,24px);line-height:1.5}
+.qbox.shake{animation:shake .3s steps(4) 1}
+.qhead{display:flex;justify-content:space-between;gap:1cqw;color:var(--sys);font-size:.82em;border-bottom:.25cqw dashed #2b5560;padding-bottom:.6cqw;margin-bottom:1cqw}
+#qsys{color:#9fdcef;font-size:.85em;margin-bottom:1cqw}
+#qwarn{color:var(--bad);font-size:.85em;margin-bottom:.8cqw;min-height:1.5em}
+#qprompt{font-family:"Orbit","DotGothic16",sans-serif;font-size:1.05em;margin-bottom:1cqw}
+#qsent{background:#0e1f24;border-left:.5cqw solid var(--ok);padding:.8cqw 1.4cqw;margin-bottom:1.2cqw;font-family:"Orbit","DotGothic16",sans-serif}
+#qopts{display:grid;gap:.8cqw}
+#qopts button{display:flex;gap:1cqw;text-align:left;background:#0c1a1f;border:.3cqw solid #2f5560;padding:.8cqw 1.4cqw;min-height:44px;font-family:"Orbit","DotGothic16",sans-serif;align-items:center}
+#qopts button:hover{border-color:var(--sys);background:#10262d}
+#qopts button .k{color:var(--sys);flex:none}
+#qopts button.bad{border-color:#6a2a2a;color:#a77;text-decoration:line-through;background:#1a0c0c;pointer-events:none}
+#qopts button.good{border-color:var(--ok);background:#12301a;color:#dfffd8}
+#qopts button.shatter{animation:shatter .9s steps(6) forwards}
+@keyframes shatter{0%{filter:none}30%{transform:translateX(-.6cqw) skewX(12deg);filter:hue-rotate(90deg)}60%{transform:translateX(.8cqw) skewX(-18deg);opacity:.6;letter-spacing:.4em}100%{opacity:0;transform:scaleY(.1)}}
+.qfoot{margin-top:1cqw;color:#5d7a82;font-size:.7em;text-align:right}
+
+/* title */
+#title{display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(40,0,0,.25),rgba(0,0,0,.82))}
+.tbox{text-align:center;padding:2cqw}
+.logo{font-size:clamp(34px,8.4cqw,110px);line-height:1;letter-spacing:.06em;color:#ff6b6b;text-shadow:.5cqw .5cqw 0 #3a0000,0 0 2cqw rgba(255,60,60,.5)}
+.logo b{display:block;font-weight:400;color:var(--ok);text-shadow:.5cqw .5cqw 0 #0a3000,0 0 2cqw rgba(124,255,107,.5)}
+.sub{margin:1.4cqw 0 2.2cqw;color:#bcd;font-size:clamp(12px,1.9cqw,24px)}
+.pick{font-size:clamp(12px,1.7cqw,21px);color:#cde;margin-bottom:1cqw}
+#cls{display:grid;grid-template-columns:repeat(6,1fr);gap:.8cqw;width:min(46cqw,90vw);margin:0 auto 1.2cqw}
+.namer{display:flex;gap:1.2cqw;justify-content:center;align-items:center;margin:0 auto 2cqw;font-size:clamp(12px,1.7cqw,21px);color:#cde}
+#nm{font-family:"Orbit",sans-serif;font-size:clamp(16px,1.9cqw,24px);width:min(24cqw,50vw);min-height:44px;background:#0c1a1f;border:.3cqw solid #2f5560;color:var(--ink);padding:0 1cqw;text-align:center}
+#nm:focus{outline:none;border-color:var(--sys)}
+#nm::placeholder{color:#5d7a82}
+#cls button{min-height:44px;background:#0c1a1f;border:.3cqw solid #2f5560;font-size:clamp(13px,1.9cqw,24px)}
+#cls button.on{border-color:var(--ok);background:#12301a;color:var(--ok)}
+.go{background:var(--ok);color:#041004;border:0;padding:1cqw 4cqw;min-height:44px;font-size:clamp(14px,2.3cqw,28px);box-shadow:.5cqw .5cqw 0 #1d5a17}
+.go:disabled{background:#3a4a44;color:#7a8a84;box-shadow:none;cursor:not-allowed}
+.rule{margin-top:1.8cqw;color:#8aa;font-size:clamp(11px,1.45cqw,18px);line-height:1.6}
+
+/* card / fade / overlays */
+#fade{background:#000;opacity:0;transition:opacity .5s;pointer-events:none}
+#fade.on{opacity:1}
+#white{background:#fff;opacity:0;pointer-events:none;transition:opacity .6s}
+#white.on{opacity:1}
+#redf{background:rgba(255,30,30,.35);opacity:0;pointer-events:none;transition:opacity .25s}
+#redf.on{opacity:1}
+#vign{pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,0,0,.45));transition:opacity .5s}
+#vign.on{opacity:1;animation:vg 1.4s ease-in-out infinite}
+@keyframes vg{50%{opacity:.45}}
+#card{display:grid;place-items:center;pointer-events:none;background:rgba(0,0,0,.6)}
+#card div{text-align:center}
+#card .c1{font-size:clamp(28px,7cqw,90px);color:var(--sys);text-shadow:.4cqw .4cqw 0 #00323d}
+#card .c2{font-size:clamp(13px,2.4cqw,30px);color:#cde;margin-top:1cqw}
+.panel{display:grid;place-items:center;background:rgba(0,0,0,.82);padding:3cqw}
+.pbox{text-align:center;background:#0a0f12;border:.4cqw solid var(--bad);padding:3cqw 5cqw;font-size:clamp(13px,2cqw,24px);line-height:1.6}
+.pbox h2{margin:0 0 1cqw;font-weight:400;font-size:1.8em;color:var(--bad)}
+.pbox .row{display:flex;gap:2cqw;justify-content:center;margin-top:2cqw;flex-wrap:wrap}
+.pbox button{min-height:44px;padding:.8cqw 2.4cqw;background:#0c1a1f;border:.3cqw solid #2f5560}
+.pbox button.pri{background:var(--ok);color:#041004;border-color:var(--ok)}
+#result .pbox{border-color:var(--ok)}
+#result h2{color:var(--ok)}
+.rt{display:grid;grid-template-columns:auto auto;gap:.6cqw 3cqw;justify-content:center;text-align:left;margin:1.6cqw 0}
+.rt span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
+.final{font-size:2.4em;color:#fff;margin-top:.6cqw}
+#finale{display:grid;place-items:center;background:#000;cursor:pointer;opacity:0;transition:opacity 1.2s}
+#finale.on{opacity:1}
+#finale p{margin:0;padding:4cqw;text-align:center;font-size:clamp(20px,4.4cqw,56px);line-height:1.3;color:#eaffe4;text-shadow:0 0 2cqw rgba(124,255,107,.45)}
+#finale small{display:block;margin-top:3cqw;font-size:.35em;color:#6a8a7a}
+@media (max-height:520px){.logo{font-size:30px}.sub{margin:.6cqw 0 1.2cqw}.rule{margin-top:1cqw}.qbox{font-size:12px;line-height:1.35;padding:1.4cqw 2cqw}#qopts{gap:.5cqw}#qopts button{min-height:30px;padding:.4cqw 1.2cqw}#qwarn{min-height:0;margin-bottom:.4cqw}#qsys,#qprompt,#qsent{margin-bottom:.6cqw}.qfoot{display:none}#dlg{font-size:12px}}
+@media (prefers-reduced-motion:reduce){#stage.shake,.qbox.shake,#hint,#dnext,#wave i,#vign.on{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="960" height="540"></canvas>
+  <div id="vign" class="layer"></div>
+  <div id="hud" hidden>
+    <div class="bat"><span class="bicon"><i id="bfill"></i></span><b id="btime">20:00</b></div>
+    <div id="hroom"></div>
+    <div class="recs" id="recs"><span class="lbl">RECORD</span>
+      <div class="rec"><canvas width="24" height="16"></canvas></div>
+      <div class="rec"><canvas width="24" height="16"></canvas></div>
+      <div class="rec"><canvas width="24" height="16"></canvas></div>
+    </div>
+    <button id="mute" type="button" aria-label="소리 켜기/끄기">SOUND ON</button>
+  </div>
+  <div id="hint" hidden></div>
+  <div id="toast"></div>
+  <div id="dlg" hidden><div id="dname"></div><div id="wave"><i></i><i style="animation-delay:.1s"></i><i style="animation-delay:.25s"></i><i style="animation-delay:.05s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.2s"></i></div><div id="dtext"></div><div id="dnext">▼</div></div>
+  <div id="qm" hidden><div class="qbox" id="qbox">
+    <div class="qhead"><span id="qlabel"></span><span id="qroom"></span></div>
+    <div id="qsys"></div><div id="qwarn"></div>
+    <div id="qprompt"></div><div id="qsent" hidden></div>
+    <div id="qopts"></div>
+    <div class="qfoot">숫자 키로도 고를 수 있어요</div>
+  </div></div>
+  <div id="card" class="layer" hidden><div><div class="c1" id="c1"></div><div class="c2" id="c2"></div></div></div>
+  <div id="redf" class="layer"></div>
+  <div id="white" class="layer"></div>
+  <div id="fade" class="layer"></div>
+  <div id="title" class="layer"><div class="tbox">
+    <div class="logo">LOCKDOWN<b>2040</b></div>
+    <div class="sub">Lesson 4. Toward Sustainability · 그린에너지 연구동 탈출</div>
+    <div class="pick">반을 고르고 이름을 입력해 주세요</div>
+    <div id="cls"></div>
+    <label class="namer">이름 <input id="nm" type="text" maxlength="10" placeholder="예: 박유미" autocomplete="off"></label>
+    <button class="go" id="go" type="button" disabled>견학 시작</button>
+    <div class="rule">비상 배터리 20분 안에 연구 기록 세 개를 복원하고 탈출하세요.<br>오답 1회마다 배터리 −1분, 최종 기록 +1분</div>
+  </div></div>
+  <div id="over" class="layer panel" hidden><div class="pbox">
+    <h2>배터리 방전</h2><div>비상 배터리가 모두 닳았습니다.<br>로그아웃할 수 없습니다.</div>
+    <div class="row"><button class="pri" id="ext" type="button">+5분 비상 충전</button><button id="restart" type="button">처음부터 다시</button></div>
+  </div></div>
+  <div id="finale" class="layer" hidden><p>This is the place<br>where the future begins.<small>화면을 누르면 탈출 기록을 볼 수 있어요</small></p></div>
+  <div id="result" class="layer panel" hidden><div class="pbox">
+    <h2>ESCAPE COMPLETE</h2><div id="rcls"></div>
+    <div class="rt" id="rt"></div>
+    <div>최종 기록</div><div class="final" id="rfinal"></div>
+    <div class="row"><button id="again" type="button">다시 하기</button></div>
+  </div></div>
+</div>
+<script>
+{
+/* ============ 기본 도구 ============ */
+const cv=document.getElementById('cv'),g=cv.getContext('2d');
+const S=3,$=id=>document.getElementById(id);
+const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x)*S,Math.round(y)*S,Math.max(1,Math.round(w))*S,Math.max(1,Math.round(h))*S);};
+const A=(a,fn)=>{g.save();g.globalAlpha=Math.max(0,Math.min(1,a));fn();g.restore();};
+const FL='"DotGothic16","Orbit",sans-serif',FK='"Orbit","DotGothic16",sans-serif';
+const TX=(s,x,y,c,sz=6,al='left',f=FL)=>{g.font=`${sz*S}px ${f}`;g.fillStyle=c;g.textAlign=al;g.textBaseline='top';g.fillText(s,x*S,y*S);};
+const disc=(cx,cy,r,c)=>{for(let y=-r;y<=r;y++){const w=Math.floor(Math.sqrt(r*r-y*y));R(cx-w,cy+y,2*w+1,1,c);}};
+const line=(x0,y0,x1,y1,c)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))|0;for(let i=0;i<=n;i++){const k=n?i/n:0;R(x0+(x1-x0)*k,y0+(y1-y0)*k,1,1,c);}};
+const SP=(rows,x,y,pal,s=1,ctx)=>{for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){const c=pal[rows[j][i]];if(!c)continue;if(ctx){ctx.fillStyle=c;ctx.fillRect(x+i*s,y+j*s,s,s);}else R(x+i*s,y+j*s,s,s,c);}};
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const LEAVES=Array.from({length:170},()=>[224+rnd()*96,48+rnd()*78,2+(rnd()*3|0),['#3f8a4a','#2f6b3a','#57a85e','#7cc576','#24572f'][rnd()*5|0]]);
+const FOAM=[[78,130],[98,122],[120,136],[150,126],[176,138],[262,132],[286,124],[134,146],[232,146],[92,150]];
+const DOTS=Array.from({length:24},()=>[116+rnd()*80,28+rnd()*26]);
+const BAC=Array.from({length:6},()=>[254+rnd()*30,62+rnd()*14,rnd()*6]);
+const MIST=Array.from({length:40},()=>[rnd()*320,rnd()*120,0.4+rnd()*0.6]);
+const now=()=>performance.now()/1000;
+const ease=k=>k<0?0:k>1?1:1-(1-k)*(1-k);
+
+/* 작은 스프라이트 */
+const WORM=["..bsbsbsbh..",".bsbsbsbsbhh","..bsbsbsbh.."];
+const WPAL={b:'#e9c98a',s:'#b8935a',h:'#5a3b1e'};
+const ICONS=[
+ [WORM.map(r=>r),WPAL,2],
+ [["........g.",".....ggG..","...ggGGg..",".ggGGg....","gGg.......","g........."],{g:'#7cd36b',G:'#3f8a4a'},2],
+ [[".....g......","....ggg.....","...gGgGg....","..ggGggGg...","...gGgGg....","....ggg....."],{g:'#5fd36b',G:'#2a8a3a'},2]
+];
+
+/* ============ 소리 ============ */
+let ac=null,muted=false;
+const beep=(f=440,d=.08,type='square',v=.05,slide=0)=>{if(muted)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.linearRampToValueAtTime(f+slide,ac.currentTime+d);gn.gain.value=v;gn.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(gn);gn.connect(ac.destination);o.start();o.stop(ac.currentTime+d+.02);}catch(e){}};
+const sGood=()=>{beep(660,.08);setTimeout(()=>beep(990,.12),80);};
+const sBad=()=>{beep(180,.25,'sawtooth',.06,-80);};
+const sClear=()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.14,'square',.05),i*110));};
+const sAlarm=()=>{for(let i=0;i<3;i++)setTimeout(()=>beep(880,.18,'sawtooth',.05,-300),i*260);};
+
+/* ============ 문제 (원본 그대로) ============ */
+const ROOMS=[
+{key:'lab1',scene:'lab1',c1:'LAB 1',c2:'플라스틱 분해 연구실 — MEALWORM',hud:'LAB 1 · 플라스틱 분해 연구실',unit:'데이터 칩',
+ intro:[
+  ['','어두운 연구실. 바닥에 찌그러진 일회용 컵과 스티로폼 조각이 흩어져 있고, 구석에는 깨진 사육 상자가 나뒹군다.'],
+  ['','상자 라벨에는 Sample M-01이라고 적혀 있다.\n모니터: [연구 기록 #1 손상 — 복원률 0%]'],
+  ['sys','연구 기록 #1을 복원하십시오. 흩어진 데이터 칩 3개를 찾아야 합니다.']],
+ wrong:['데이터 불일치. 비상 배터리 1분 손실.','경고. 샘플 상자 잠금 장치 오작동.'],
+ qs:[
+  {label:'데이터 칩 A',hs:[52,108,30,26],sys:'데이터 칩 A 감지. 기록 주제: 일회용 플라스틱.',
+   prompt:'1. What is the main problem with single-use plastic?',
+   opts:['It is used many times before being recycled.','It is used only once and then thrown away.','It is made entirely from natural materials.','It disappears immediately after being discarded.'],a:1,
+   react:'컵이 쓰레기통 아이콘으로 빨려 들어간다. 모니터 복원률 33%.'},
+  {label:'데이터 칩 B',hs:[12,24,78,58],sys:'데이터 칩 B 감지. 기록 주제: 플라스틱 쓰레기의 이동 경로.',
+   prompt:'2. What often happens to plastic waste after it is thrown away?',
+   opts:['It is all recycled into new products.','It is used to grow plants.','It is moved to places where it is dumped or burned.','It is immediately broken down by sunlight.'],a:2,
+   react:'지도 위에 화살표가 뻗어 나가고, 끝에 매립지와 소각장 아이콘이 빨갛게 켜진다. 모니터 복원률 66%.'},
+  {label:'데이터 칩 C',hs:[186,106,62,30],sys:'데이터 칩 C 감지. 기록 주제: Sample M-01.',
+   prompt:'3. What can the special bacteria inside mealworms do?',
+   opts:['They can break down plastic.','They can produce oxygen.','They can absorb harmful materials from soil.','They can turn coffee grounds into biofuel.'],a:0,
+   react:'현미경 화면에 밀웜 몸속의 박테리아가 확대된다. 모니터 복원률 100%.'}],
+ clear:[
+  ['','사육 상자 안에서 작은 벌레들이 꿈틀거리더니 스티로폼을 사각사각 갉아 먹기 시작한다. 연구실 조명이 켜진다.'],
+  ['rec1','기록 1. 이 이야기를 처음 읽은 건 고등학교 1학년 영어 시간이었어. 벌레가 플라스틱을 먹는다니까 반 애들이 다 웃었지. 나도 웃었고. 그런데 이상하게 계속 생각이 나더라.'],
+  ['sys','연구 기록 #1 복원 완료. LAB 2 출입문을 개방합니다.']]},
+{key:'lab2',scene:'lab2',c1:'LAB 2',c2:'오염된 토양 연구실 — WILLOW TREE',hud:'LAB 2 · 오염된 토양 연구실',unit:'화분',
+ intro:[
+  ['','유리 온실 안에 화분 네 개가 줄지어 놓여 있다. 화분마다 흙이 잿빛이고, 버드나무 묘목은 전부 시들어 고개를 숙이고 있다.'],
+  ['','벽에 걸린 지도에는 오염 지역이 빨간 점으로 빼곡하게 찍혀 있다.'],
+  ['sys','연구 기록 #2 손상. 온실 생명 유지 장치가 정지되었습니다. 화분 네 개의 데이터를 복원하십시오.']],
+ wrong:['데이터 불일치. 비상 배터리 1분 손실.','경고. 온실 습도 저하.'],
+ qs:[
+  {label:'화분 1 — 오염 토양 운반 견적서',hs:[10,74,42,36],sys:'화분 1 데이터. 기록 주제: 기존 정화 방식의 한계.',
+   prompt:'4. 오염된 토양을 파내어 매립지로 옮기는 방법이 완벽한 해결책이 아닌 이유는 무엇인가?',
+   opts:['토양을 더 비옥하게 만들기 때문이다.','재생 가능 에너지를 지나치게 많이 생산하기 때문이다.','비용이 많이 들고 문제를 다른 장소로 옮길 뿐이기 때문이다.','모든 유해 물질을 완전히 제거하기 때문이다.'],a:2,
+   react:'견적서 위에 빨간 X 도장이 쾅 찍힌다. 화분 1의 흙이 갈색으로 돌아온다.'},
+  {label:'화분 2 — 버드나무 뿌리 단면 표본',hs:[260,36,42,46],sys:'화분 2 데이터. 기록 주제: 버드나무의 정화 능력.',
+   prompt:'5. What makes willow trees useful for restoring polluted soil?',
+   opts:['Their flowers produce natural fuel.','Their roots can extract harmful materials from the soil.','Their leaves break down plastic waste.','They prevent all kinds of natural disasters.'],a:1,
+   react:'뿌리 표본에서 검은 입자가 빨려 올라가 사라진다. 화분 2의 흙이 갈색으로 돌아온다.'},
+  {label:'화분 3 — 글자가 번진 표본 라벨',hs:[156,62,46,66],sys:'화분 3 데이터. 라벨 손상. 단어 데이터를 복원하십시오.',
+   prompt:'6. What does the word extensive mean?',
+   opts:['Very small in size','Difficult to find','Easily damaged','Large and covering a wide area'],a:3,
+   react:'라벨 글자가 선명해지고, 화분 3의 뿌리가 화면 아래로 넓게 퍼져 나간다.'},
+  {label:'화분 4 — 위험: 강산성 · 중금속 검출',hs:[206,58,48,70],sys:'화분 4 데이터. 기록 주제: 극한 토양 실험.',
+   prompt:'7. 버드나무가 산성도가 높거나 중금속이 포함된 토양에서도 자랄 수 있다는 사실로부터 무엇을 추론할 수 있는가?',
+   opts:['버드나무는 오염된 환경을 복원하는 데 활용될 수 있다.','버드나무는 깨끗한 토양에서만 자랄 수 있다.','버드나무는 열악한 환경에서는 생존할 수 없다.','버드나무는 토양 오염을 더욱 악화시킨다.'],a:0,
+   react:'경고 표시가 초록색 \'안전\'으로 바뀐다.'}],
+ clear:[
+  ['','천장에서 물안개가 뿌려진다. 네 화분의 버드나무 가지마다 연둣빛 잎이 돋는다.'],
+  ['rec2','기록 2. 다들 오염된 흙은 퍼서 다른 데로 옮기면 된다고 했어. 그런데 그러면 문제도 같이 옮겨 가는 거잖아. 그 문장에 밑줄 쳐 놨던 게 아직도 기억나.'],
+  ['sys','연구 기록 #2 복원 완료. LAB 3 출입문을 개방합니다.']]},
+{key:'lab3',scene:'lab3',c1:'LAB 3',c2:'연료 연구실 — ALGAE BIOFUEL',hud:'LAB 3 · 연료 연구실',unit:'게이지',
+ intro:[
+  ['','커피 찌꺼기 자루가 천장까지 쌓여 있다. 방 한가운데에는 텅 빈 거대한 원통 탱크가 서 있다.'],
+  ['','탱크 옆에는 게이지 다섯 개가 달린 제어판이 있고, 바늘은 전부 0을 가리킨다. 연구동 전체의 전기를 만드는 곳이 바로 여기다.'],
+  ['sys','연구 기록 #3 손상. 연료 생산이 중단되었습니다. 게이지 다섯 개를 모두 채우십시오.']],
+ wrong:['데이터 불일치. 비상 배터리 1분 손실.','경고. 비상 배터리 출력 저하. 일부 조명을 차단합니다.'],
+ qs:[
+  {label:'게이지 1 — 커피 찌꺼기 자루',hs:[8,96,64,38],sys:'게이지 1. 기록 주제: 버려진 커피 찌꺼기.',
+   prompt:'8. What can used coffee grounds create when they are sent to landfills?',
+   opts:['Clean water','Harmful greenhouse gas','Renewable electricity','Oxygen for marine animals'],a:1,
+   react:'자루의 \'매립 예정\' 스탬프가 \'연구용\'으로 바뀐다. 게이지 1 충전.'},
+  {label:'게이지 2 — 탱크 투입구',hs:[90,52,32,36],sys:'게이지 2. 기록 주제: 연료 생산 공정.',
+   prompt:'9. How do researchers use old coffee grounds to produce biofuel?',
+   opts:['They burn the coffee grounds directly.','They mix the coffee grounds with plastic.','They use mealworms to process the coffee grounds.','They grow algae on the coffee grounds.'],a:3,
+   react:'찌꺼기가 투입구로 쏟아지고, 탱크 바닥에 작은 초록 점이 하나 생긴다. 게이지 2 충전.'},
+  {label:'게이지 3 — 멈춘 조명 타이머',hs:[122,18,56,18],sys:'게이지 3. 조명 설정값이 초기화되었습니다.',
+   prompt:'10. What conditions help algae produce high-quality biofuel according to the passage?',
+   opts:['Twenty hours of light and four hours of darkness each day','Four hours of light and twenty hours of darkness each day','Continuous darkness throughout the day','No exposure to light'],a:0,
+   react:'타이머가 LIGHT 20h / DARK 4h로 맞춰지고, 탱크 위 조명이 켜진다. 초록 점이 퍼지기 시작한다. 게이지 3 충전.'},
+  {label:'게이지 4 — 연료 성분 분석 모니터',hs:[256,34,58,42],sys:'게이지 4. 기록 주제: 연료 특성 분석.',
+   prompt:'11. Which statement best describes the biofuel introduced in the passage?',
+   opts:['It is nonrenewable and produces a large amount of emissions.','It can be made only from animal sources.','It is renewable and sustainable, producing only a small amount of emissions.','It cannot be used as an alternative fuel.'],a:2,
+   react:'모니터에 RENEWABLE ✓ / LOW EMISSIONS ✓가 뜬다. 게이지 4 충전.'},
+  {label:'게이지 5 — 연구 기록 마지막 페이지 \'결론\'',hs:[260,86,46,42],sys:'게이지 5. 연구 기록 #1·#2·#3 통합 결론을 입력하십시오.',
+   prompt:'12. 지문에 소개된 세 가지 연구 사례가 전달하는 핵심 메시지는 무엇인가?',
+   opts:['자연은 인간보다 더 많은 환경 문제를 일으킨다.','자연은 환경 문제를 해결할 수 있는 창의적인 방법을 제공할 수 있다.','인간은 천연자원에 대한 연구를 중단해야 한다.','환경 보호에는 과학자들만 기여할 수 있다.'],a:1,
+   react:'상단의 연구 기록 세 칸(밀웜 · 버드나무 · 조류)이 동시에 반짝인다. 게이지 5 충전.'}],
+ clear:[
+  ['','탱크 안이 초록빛으로 차오르고, 보글보글 기포가 올라온다. 발전기가 우우웅— 돌아간다.'],
+  ['rec3','기록 3. 그때 영어 선생님 책상 위에는 늘 커피 컵이 있었어. 저 찌꺼기는 다 어디로 갈까, 그때 처음 궁금해졌지. 그게 시작이었어.'],
+  ['sys','연료 생산 재개. 단, 중앙 제어실 보안이 해제되지 않아 주 전원을 연결할 수 없습니다.']]},
+{key:'ctrl',scene:'ctrl',c1:'CENTRAL CONTROL ROOM',c2:'중앙 제어실',hud:'중앙 제어실',unit:'보안 문장',
+ intro:[
+  ['','둥근 방에 대형 스크린이 하나 있다. 그 앞의 소장 의자는 비어 있다.'],
+  ['','스크린에 자물쇠 두 개가 떠 있다.\n잠금 1 — 출입 승인 코드 · 잠금 2 — 소장의 마지막 기록'],
+  ['sys','최종 보안 단계입니다. 보안 문장을 완성하라.']],
+ wrong:['승인 거부. 비상 배터리 1분 손실.','경고. 보안 문장 형식이 올바르지 않습니다.'],
+ qs:[
+  {label:'잠금 1 — 출입 승인 코드 (1/2)',hs:[86,26,74,64],sys:'출입 승인 코드 2개를 입력하십시오.',
+   prompt:'13. Choose the correct form to complete the sentence.',sent:'With the planet __________ warmer, sea levels are rising.',
+   opts:['become','became','becoming','to become'],a:2,
+   react:'자물쇠의 첫 번째 칸에 불이 들어온다. "승인 코드 1/2."'},
+  {label:'잠금 1 — 출입 승인 코드 (2/2)',hs:[86,26,74,64],sys:'출입 승인 코드 2개를 입력하십시오.',
+   prompt:'14. Choose the correct form to complete the sentence.',sent:'With the windows __________, the classroom got cool very quickly.',
+   opts:['opening','opened','open','to open'],a:1,
+   react:'두 번째 칸에 불이 들어오고 자물쇠가 철컥 풀린다. 시스템: "출입 승인. 주 전원 연결 중…"'},
+  {label:'잠금 2 — 소장의 마지막 기록',hs:[160,26,74,64],sys:'소장의 마지막 기록 파일이 암호화되어 있습니다. 문장을 복원하십시오.',
+   prompt:'15. Choose the correct word to complete the sentence.',sent:'Plastic waste is moved to places __________ it is dumped.',
+   opts:['when','who','what','where'],a:3,
+   react:'파일 아이콘이 반쯤 열린다. 시스템: "경고. 기록 파일 안에 손상된 문장이 1개 숨어 있습니다. 찾아서 삭제하십시오."'},
+  {label:'잠금 2 — 소장의 마지막 기록',hs:[160,26,74,64],sys:'경고. 기록 파일 안에 손상된 문장이 1개 숨어 있습니다. 찾아서 삭제하십시오.',
+   prompt:'16. 다음 중 문법적으로 틀린 문장은 무엇인가?',
+   opts:['This is the place where scientists study mealworms.','I remember the day when we first visited the research lab.','This is the reason why researchers are studying algae.','I know how willow trees remove harmful materials from the soil.','This is the way how scientists break down plastic waste.'],a:4,shatter:true,
+   react:'선택한 문장이 지지직 깨지며 사라지고, 파일이 완전히 열린다.'}],
+ clear:[
+  ['','연구동 전체에 불이 들어오고, 철문이 차례로 열린다.'],
+  ['rec4','마지막 기록. 이 연구소를 세우기까지 오래 걸렸어. 그래도 출발점은 늘 같은 곳이었어. 고1 영어 교실.'],
+  ['sys','모든 출입문 개방. 로그아웃을 준비합니다.']]}
+];
+const NUM=['①','②','③','④','⑤'];
+
+/* ============ 장면 그리기 ============ */
+let scene={name:'lobby',st:{mode:'alert'}};
+const darkOverlay=(st,t,base=.5)=>{const k=st.clear?ease((t-st.clearT)/1.2):0;A(base*(1-k),()=>R(0,0,320,180,'#000814'));if(!st.clear){const p=(Math.sin(t*4)+1)/2;disc(308,16,3,p>.5?'#ff3b3b':'#5a1010');A(.07*p,()=>R(0,0,320,180,'#ff2020'));}};
+const marker=(hs,t)=>{const [x,y,w,h]=hs,b=Math.sin(t*6)>0?1:0;const c=b?'#6be4ff':'#ffffff';
+  for(let i=x;i<x+w;i+=4){R(i,y,2,1,c);R(i,y+h-1,2,1,c);}for(let j=y;j<y+h;j+=4){R(x,j,1,2,c);R(x+w-1,j,1,2,c);}
+  const ax=x+w/2,ay=Math.max(16,y-9)+(b?1:0);R(ax-3,ay,7,2,'#6be4ff');R(ax-2,ay+2,5,1,'#6be4ff');R(ax-1,ay+3,3,1,'#6be4ff');R(ax,ay+4,1,1,'#6be4ff');};
+
+function cup(x,y,t,glow){R(x,y,8,9,'#f3f3f3');R(x,y,8,1,'#d8d8d8');R(x+1,y+1,6,2,'#6b3e1f');R(x+8,y+2,2,1,'#f3f3f3');R(x+9,y+3,1,3,'#f3f3f3');R(x+8,y+6,2,1,'#f3f3f3');R(x-1,y+9,10,1,'#c9c9c9');
+  for(let i=0;i<3;i++){const k=((t*.6+i/3)%1);A(.6*(1-k),()=>R(x+2+i*2+Math.sin(t*3+i)*1.5,y-3-k*10,1,2,'#ffffff'));}
+  if(glow&&Math.sin(t*5)>0){R(x-3,y-3,14,1,'#ffe08a');R(x-3,y+11,14,1,'#ffe08a');R(x-3,y-3,1,15,'#ffe08a');R(x+12,y-3,1,15,'#ffe08a');}}
+
+function sClass(t,st){
+  R(0,0,320,180,'#e6d9bc');R(0,0,320,9,'#cdbb93');R(0,9,320,1,'#b9a67c');
+  for(let i=0;i<2;i++){const x=8+i*32;R(x,24,26,44,'#8a6a45');R(x+2,26,22,40,'#9fd4f0');R(x+12,26,2,40,'#8a6a45');R(x+2,44,22,2,'#8a6a45');A(.4,()=>R(x+4,28,5,12,'#ffffff'));}
+  R(84,17,172,64,'#6b4a2a');R(87,20,166,58,'#2e5a45');A(.1,()=>R(92,24,50,18,'#ffffff'));R(84,79,172,4,'#5a3f22');R(100,79,8,2,'#f4f1de');R(112,79,5,2,'#f2b6b6');
+  TX('2026 미래 직업 체험',170,28,'#f4f1de',8,'center',FK);
+  TX('수도공고 그린에너지 연구동 VR 견학',170,46,'#f4f1de',5.4,'center',FK);
+  R(126,62,88,1,'#f4f1de');
+  disc(282,32,9,'#ffffff');disc(282,32,8,'#f7f2e4');R(282,26,1,7,'#333');R(282,32,4,1,'#333');R(272,22,20,1,'#8a6a45');
+  R(0,118,320,62,'#b07d4f');for(let y=124;y<180;y+=9)R(0,y,320,1,'#9a6a40');R(0,116,320,2,'#7d5532');
+  R(234,98,74,4,'#9a6d44');R(238,102,66,30,'#8f6139');R(238,102,66,2,'#6b4a2a');R(268,108,8,3,'#6b4a2a');
+  cup(256,89,t,st.ep);
+  R(286,92,12,6,'#3a7bd5');R(286,92,12,1,'#5a9bf5');
+  const rows=[[126,40],[146,44],[164,48]];
+  rows.forEach(([y,w],ri)=>{for(let c=0;c<4;c++){const x=12+c*(w+12)-ri*4;
+    R(x,y,w,4,'#c89a64');R(x,y+4,w,1,'#9a6d44');R(x+2,y+5,2,9,'#6b4a2a');R(x+w-4,y+5,2,9,'#6b4a2a');
+    const hx=x+w/2-8,hy=y-5;R(hx,hy,16,5,'#2b2f3a');R(hx+2,hy+1,12,3,(Math.sin(t*2+c+ri)>0||st.ep)?'#4fd8ff':'#2a7a92');R(hx-2,hy+2,2,2,'#2b2f3a');R(hx+16,hy+2,2,2,'#2b2f3a');}});
+}
+
+function sLobby(t,st){
+  R(0,0,320,47,'#bfe6f2');for(let x=0;x<=320;x+=40)R(x,0,2,47,'#7fa7b3');R(0,22,320,2,'#7fa7b3');R(0,44,320,3,'#7fa7b3');
+  A(.5,()=>{R(46,4,10,16,'#ffffff');R(206,26,12,16,'#ffffff');});
+  R(0,47,320,80,'#eef3ee');R(0,47,320,2,'#d7e3da');
+  R(222,47,98,80,'#2f6b3a');LEAVES.forEach(([x,y,s,c])=>R(x,y,s,s,c));
+  R(8,62,30,65,'#9aa8a2');R(10,64,26,63,'#c7d3cd');R(22,64,1,63,'#9aa8a2');TX('EXIT',23,56,'#3a7a4a',4.5,'center');
+  R(272,66,30,61,'#9aa8a2');R(274,68,26,59,'#c7d3cd');R(286,68,1,59,'#9aa8a2');
+  R(46,56,60,42,'#1f2b2f');R(48,58,56,38,'#24363b');TX('MAP',76,59,'#9fd',4,'center');
+  const labs=['LAB 1','LAB 2','LAB 3'];labs.forEach((l,i)=>{const on=st.mapBlink&&Math.sin(t*6+i)>0;R(52+i*17,70,15,18,on?'#ff3b3b':(st.mode==='alert'?'#5a2020':'#3f6b55'));TX(String(i+1),59.5+i*17,75,'#fff',5,'center');});
+  R(116,100,100,27,'#f9fbf7');R(116,100,100,3,'#9ccfa9');R(116,126,100,1,'#c9d6cd');
+  TX('SUDO GREEN LAB',166,108,'#2f6b3a',6,'center');TX('2040',166,117,'#7ab38a',4.5,'center');
+  R(0,127,320,53,'#d9e2dc');for(let x=0;x<320;x+=20)R(x,127,1,53,'#c6d1ca');for(let y=139;y<180;y+=14)R(0,y,320,1,'#c6d1ca');
+  if(st.mode!=='alert'){g.save();g.globalAlpha=.16;g.fillStyle='#fffbe0';for(let k=0;k<3;k++){g.beginPath();g.moveTo((60+k*70)*S,0);g.lineTo((84+k*70)*S,0);g.lineTo((150+k*70)*S,180*S);g.lineTo((120+k*70)*S,180*S);g.fill();}g.restore();}
+  if(st.mode==='ep'){
+    R(140,52,40,34,'#c9a227');R(142,54,36,30,'#8a6d12');R(144,56,32,26,'#f5f1e6');
+    const p=(Math.sin(t*2)+1)/2;disc(160,68,10,'#ffffff');A(.6+.3*p,()=>disc(160,68,13,'#fffbe0'));
+    R(124,38,72,12,'#2f3a35');R(124,38,72,1,'#c9a227');R(124,49,72,1,'#c9a227');TX(`초대 소장 ${masked()}`,160,39.6,'#ffe08a',6,'center',FK);
+    R(118,88,84,11,'#2f3a35');TX('수도전기공업고등학교 2026년 입학',160,89,'#f2e9c9',3.6,'center',FK);TX(`1학년 ${cls}반`,160,94,'#ffe08a',3.6,'center',FK);
+  }
+  if(st.mode==='alert'){
+    A(.62,()=>R(0,0,320,180,'#050810'));
+    const a=t*3,lx=160,ly=8;disc(lx,ly,4,'#ff3b3b');
+    g.save();g.globalAlpha=.18;g.fillStyle='#ff2a2a';g.beginPath();g.moveTo(lx*S,ly*S);g.lineTo((lx+Math.cos(a-.25)*260)*S,(ly+Math.abs(Math.sin(a-.25))*200)*S);g.lineTo((lx+Math.cos(a+.25)*260)*S,(ly+Math.abs(Math.sin(a+.25))*200)*S);g.fill();g.restore();
+    [[8,62,30,65],[272,66,30,61]].forEach(([x,y,w,h])=>{R(x,y,w,h,'#5b6266');for(let j=y;j<y+h;j+=4)R(x,j,w,1,'#3c4246');R(x,y+h-3,w,3,'#e8c23a');});
+    labs.forEach((l,i)=>{const on=st.mapBlink&&Math.sin(t*6+i)>0;if(on){R(52+i*17,70,15,18,'#ff3b3b');TX(String(i+1),59.5+i*17,75,'#fff',5,'center');}});
+  }
+}
+
+function worms(x,y,t,awake){for(let i=0;i<5;i++){const wx=x+i*9+(awake?Math.sin(t*3+i)*2:0),wy=y+(i%2)*4+(awake?Math.sin(t*6+i)*1:0);SP(WORM,wx,wy,awake?WPAL:{b:'#8f8470',s:'#6f6656',h:'#3a3028'});}}
+
+function sLab1(t,st){
+  R(0,0,320,180,'#22343d');R(0,0,320,11,'#16232a');for(let x=0;x<320;x+=32)R(x,11,1,97,'#1d2d35');
+  [60,160,260].forEach(x=>{R(x-12,11,24,3,st.clear?'#fffbe0':'#3b4a52');if(st.clear)A(.12,()=>{g.fillStyle='#fffbe0';g.beginPath();g.moveTo((x-12)*S,14*S);g.lineTo((x+12)*S,14*S);g.lineTo((x+40)*S,108*S);g.lineTo((x-40)*S,108*S);g.fill();});});
+  R(0,108,320,72,'#2c3b40');R(0,106,320,2,'#13201f');for(let x=0;x<320;x+=24)R(x,108,1,72,'#263439');for(let y=120;y<180;y+=12)R(0,y,320,1,'#263439');
+  // map
+  R(14,26,74,54,'#d8d2bf');R(14,26,74,2,'#a49c84');R(18,32,30,22,'#b9c8a6');R(52,36,32,36,'#b9c8a6');R(30,58,22,16,'#a9bfd8');
+  R(20,60,8,6,'#4a6fa5');R(22,57,4,3,'#4a6fa5');TX('WASTE ROUTE',51,73,'#6a6250',3.6,'center');
+  if(st.p>=2){const k=ease((t-st.mapT)/1.2);const paths=[[[24,62],[44,50],[68,40]],[[24,62],[50,68],[76,64]]];
+    paths.forEach(pts=>{for(let s=0;s<2;s++){const [a,b]=[pts[s],pts[s+1]];for(let u=0;u<=1;u+=.08){const tot=(s+u)/2;if(tot>k)break;if(((u*12+t*4)|0)%2)R(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,1,1,'#d62828');}}});
+    if(k>=1){const on=Math.sin(t*5)>0;R(64,34,10,6,on?'#ff3b3b':'#a01818');R(66,32,6,2,on?'#ff3b3b':'#a01818');R(74,58,6,10,on?'#ff3b3b':'#a01818');R(76,54,2,4,'#777');A(.6,()=>R(75+Math.sin(t*4),50,3,3,'#ff9b3b'));}}
+  else for(let u=0;u<60;u+=4)R(24+u*.75,62-u*.35,1,1,'#b0a890');
+  // monitor
+  R(118,26,78,48,'#0e1418');R(121,29,72,42,st.p>=3?'#0f3a2a':'#2a0f12');
+  TX('RECORD #1',157,32,'#9fe',4.5,'center');const pct=[0,33,66,100][st.p];TX(pct+'%',157,42,st.p>=3?'#7cff6b':'#ff6b6b',10,'center');
+  R(129,63,56,4,'#333');R(129,63,56*pct/100,4,st.p>=3?'#7cff6b':'#ff6b6b');R(152,74,10,6,'#0e1418');R(146,80,22,2,'#0e1418');
+  // table + microscope
+  R(204,84,100,5,'#5b6b70');R(208,89,3,19,'#4a575b');R(296,89,3,19,'#4a575b');
+  R(222,64,6,20,'#c9d2d6');R(218,80,16,4,'#9aa5aa');R(224,60,10,5,'#9aa5aa');R(230,72,6,4,'#c9d2d6');
+  R(248,56,48,26,'#0e1418');R(250,58,44,22,st.p>=3?'#18262b':'#101518');TX('x400',272,76.5,'#567',3.4,'center');
+  if(st.p>=3)BAC.forEach(([x,y,ph])=>{R(x+Math.sin(t*3+ph)*2,y,5,2,'#ff8fb1');R(x+Math.sin(t*3+ph)*2+1,y-1,3,1,'#ffb8cf');});
+  // bin
+  R(26,110,16,20,'#3c5a4a');R(24,108,20,3,'#4d7260');R(30,114,8,1,'#2b4236');TX('♻',34,116,'#9fd8b0',5,'center');
+  // cup
+  if(st.p<1){R(60,118,12,8,'#e8eef0');R(62,116,8,3,'#cfd6d8');R(58,125,16,2,'#aab4b6');}
+  else{const k=ease((t-st.cupT)/.8);if(k<1){const x=60+(30-60)*k,y=118-Math.sin(k*Math.PI)*20+(104-118)*k;A(1-k*.6,()=>R(x,y,12*(1-k*.6),8*(1-k*.6),'#e8eef0'));}}
+  // foam
+  FOAM.forEach(([x,y],i)=>{let s=4;if(st.clear&&i<4)s=Math.max(0,4-(t-st.clearT)*1.2);if(s>0)R(x,y,s+2,s,'#f4f6f8');});
+  // box
+  R(188,108,58,24,'#5d7270');R(190,110,54,20,'#33433f');
+  if(st.clear){R(196,120,24,6,'#f4f6f8');R(222,122,14,4,'#f4f6f8');}
+  worms(196,114,t,st.clear);
+  A(.35,()=>R(190,110,54,8,'#bfe3ef'));line(214,110,220,118,'#d0eef6');line(220,118,216,124,'#d0eef6');line(230,110,226,116,'#d0eef6');
+  R(198,128,22,6,'#e8e2c8');TX('M-01',209,128.6,'#333',4,'center');
+  darkOverlay(st,t,.48);
+}
+
+function sLab2(t,st){
+  const lit=st.clear?ease((t-st.clearT)/1.2):0;
+  R(0,0,320,112,lit>.5?'#bfe3d8':'#173038');for(let x=0;x<=320;x+=40)R(x,0,2,112,'#2b4b52');R(0,36,320,2,'#2b4b52');R(0,74,320,2,'#2b4b52');
+  if(lit<.5)for(let i=0;i<10;i++)R((i*37)%320,8+(i*13)%60,1,1,'#9fc');
+  // map
+  R(108,16,96,42,'#d8d2bf');R(108,16,96,2,'#a49c84');R(114,22,40,26,'#b9c8a6');R(158,28,40,24,'#b9c8a6');TX('SOIL POLLUTION',156,51.5,'#6a6250',3.4,'center');
+  DOTS.forEach(([x,y],i)=>R(x,y,2,2,Math.sin(t*3+i)>-.4?'#d62828':'#a01818'));
+  R(0,112,320,68,'#3a4a44');R(0,110,320,2,'#24302c');
+  // desk + estimate
+  R(4,108,52,4,'#6b5a48');R(8,112,3,22,'#54473a');R(50,112,3,22,'#54473a');
+  R(14,78,30,30,'#a88a5a');R(16,82,26,24,'#fbf8ef');R(24,76,10,4,'#777');TX('ESTIMATE',29,84,'#333',3.4,'center');
+  for(let i=0;i<4;i++)R(19,91+i*3,20-(i%2)*6,1,'#999');TX('₩₩₩₩',29,102,'#a33',3.4,'center');
+  if(st.p>=1){const k=ease((t-st.t1)/.3);A(k,()=>{line(17,83,41,105,'#e02020');line(18,83,42,105,'#e02020');line(41,83,17,105,'#e02020');line(42,83,18,105,'#e02020');});}
+  // shelf + jar
+  R(254,82,60,3,'#6b5a48');A(.55,()=>R(266,44,30,38,'#bfe3ef'));R(264,42,34,3,'#8aa');disc(281,64,9,st.p>=2?'#6b8a4a':'#5a5040');disc(281,64,5,'#8a7a5a');disc(281,64,2,'#5a4a30');
+  if(st.p<2)for(let i=0;i<7;i++)R(274+(i*5)%14,58+(i*7)%12,1,1,'#111');
+  if(st.p>=2){const k=(t-st.t2);if(k<2.2)for(let i=0;i<8;i++){const u=((k*.8+i/8)%1);A(1-u,()=>R(274+(i*3)%14,64-u*30,1,1,'#111'));}if(k>2)A(.25+.15*Math.sin(t*3),()=>R(264,42,34,40,'#7cff6b'));}
+  // table
+  R(52,124,210,4,'#5b6b70');R(56,128,3,24,'#4a575b');R(254,128,3,24,'#4a575b');
+  // pots
+  for(let i=0;i<4;i++){const x=60+i*50,y=84;const brown=st.p>i;
+    A(.35,()=>R(x,y,40,40,'#bfe3ef'));R(x,y,40,1,'#d8f0f6');R(x,y,1,40,'#9fc3cc');R(x+39,y,1,40,'#9fc3cc');R(x,y+39,40,1,'#9fc3cc');
+    R(x+1,y+12,38,27,brown?'#6b4a2a':'#6f6f6a');for(let k=0;k<12;k++)R(x+3+(k*7)%34,y+15+(k*5)%22,1,1,brown?'#8a6034':'#8a8a84');
+    const rootW=(i===2&&st.p>=3)?18*ease((t-st.t3)/1.5):(brown?6:3);
+    for(let r=-2;r<=2;r++)line(x+20,y+13,x+20+r*rootW/2,y+30+Math.abs(r)*3,brown?'#d8c08a':'#9a9a90');
+    const leaf=lit>0?'#7fd36b':'#8a8a6a',tw='#6b5030';R(x+19,y-14,2,26,tw);
+    for(let b=0;b<5;b++){const bx=x+20+(b-2)*5;const sw=Math.sin(t*1.5+b)*(lit?1:0);line(x+20,y-14,bx+sw,y-4+(b%2)*3,tw);for(let k=0;k<5;k++)R(bx+sw+(b-2)*.5,y-10+k*2.4,lit?2:1,2,k<2+lit*3?leaf:'#00000000');}
+    if(lit>0)for(let k=0;k<8;k++)R(x+8+(k*4)%24,y-12+(k*3)%10,2,1,'#a8ef8a');
+  }
+  // label pot3
+  R(166,114,20,7,'#efe9d6');if(st.p>=3)TX('extensive',176,115.4,'#333',3.2,'center');else for(let i=0;i<6;i++)A(.6,()=>R(168+i*3,116+(i%2),3,2,'#7a7a7a'));
+  // sign pot4
+  R(252,72,2,40,'#777');const safe=st.p>=4;R(240,62,26,14,safe?'#2fa84a':(Math.sin(t*5)>0?'#e8c23a':'#d62828'));
+  TX(safe?'SAFE':'pH! Pb',253,64.5,safe?'#fff':'#111',3.8,'center');TX(safe?'안전':'위험',253,70,safe?'#fff':'#111',3.4,'center',FK);
+  if(st.clear)MIST.forEach(([x,y,v])=>{const yy=(y+(t-st.clearT)*30*v)%120;A(.5,()=>R(x,yy,1,2,'#ffffff'));});
+  darkOverlay(st,t,.42);
+}
+
+function sLab3(t,st){
+  R(0,0,320,180,'#2a2622');R(0,0,320,12,'#1d1a17');R(0,6,320,3,'#4a4640');R(0,108,320,72,'#3b3a36');R(0,106,320,2,'#191714');
+  for(let x=6;x<320;x+=16)for(let y=114;y<180;y+=16)R(x,y,1,1,'#55534d');
+  // sacks
+  for(let r=0;r<6;r++)for(let c=0;c<2;c++){const x=6+c*34-(r%2)*4,y=118-r*17;if(y<14)continue;R(x,y,32,16,'#9a7a52');R(x,y,32,2,'#b8946a');R(x+14,y-1,4,3,'#6b5434');R(x+2,y+14,28,2,'#7a5e3e');}
+  const fx=12,fy=100;R(fx,fy,52,30,'#a88560');R(fx,fy,52,3,'#c49e74');R(fx+22,fy-2,8,4,'#6b5434');
+  for(let i=0;i<14;i++)R(8+(i*9)%64,130+(i%3),3,2,'#3a2410');
+  const stamped=st.p>=1;g.save();g.translate((fx+26)*S,(fy+16)*S);g.rotate(-.12);g.strokeStyle=stamped?'#2fa84a':'#d62828';g.lineWidth=S;g.strokeRect(-17*S,-6*S,34*S,12*S);g.font=`${5*S}px ${FK}`;g.fillStyle=stamped?'#2fa84a':'#d62828';g.textAlign='center';g.textBaseline='middle';g.fillText(stamped?'연구용':'매립 예정',0,0);g.restore();
+  // hopper
+  R(92,54,26,5,'#6a767a');R(96,59,18,4,'#5d686c');R(100,63,10,3,'#55606a');R(108,64,14,4,'#55606a');
+  if(st.p>=2&&t-st.t2<1.6)for(let i=0;i<10;i++){const u=((t-st.t2)*1.5+i/10)%1;R(104+(i%3)*2,50+u*16,1,1,'#3a2410');}
+  // tank
+  R(118,36,64,98,'#5d6b70');R(122,40,56,90,'#16252b');
+  const target=[0,0,3,26,48,64][st.p]+(st.clear?24:0);st.lvl=(st.lvl||0)+(target-(st.lvl||0))*.03;const lv=st.lvl;
+  if(st.p>=2&&lv<2)disc(150,126,1,'#5fd36b');
+  if(lv>=1){R(122,130-lv,56,lv,'#2f8f3c');A(.5,()=>R(122,130-lv,56,2,'#6fe37b'));for(let i=0;i<10;i++){const u=(t*.4+i/10)%1;const by=130-u*lv;if(lv>6)A(.7,()=>R(126+(i*13)%50+Math.sin(t*3+i)*2,by,2,2,'#bfffc8'));}}
+  if(st.p>=3)A(.08+.04*Math.sin(t*2),()=>{g.fillStyle='#fffbe0';g.beginPath();g.moveTo(126*S,36*S);g.lineTo(174*S,36*S);g.lineTo(182*S,132*S);g.lineTo(118*S,132*S);g.fill();});
+  A(.25,()=>R(126,42,3,86,'#ffffff'));R(114,132,72,6,'#4a5458');
+  // timer + lamp
+  R(124,20,52,13,'#0c0c0c');R(125,21,50,11,'#101820');
+  TX(st.p>=3?'LIGHT 20h / DARK 4h':'--:--',150,23.6,st.p>=3?'#ffe08a':(Math.sin(t*4)>0?'#ff6b6b':'#552020'),st.p>=3?3.6:5,'center');
+  R(128,34,44,2,st.p>=3?'#fff3b0':'#3a3a3a');
+  // panel + gauges
+  R(194,78,60,40,'#3d4a4e');R(196,80,56,36,'#2a3438');TX('FUEL',224,81,'#9ab',3.6,'center');
+  for(let i=0;i<5;i++){const cx=200+i*11,cy=100;disc(cx+4,cy,4,'#d8dcd0');disc(cx+4,cy,3,'#f4f6ee');const on=i<st.p;const ang=Math.PI*(on?1.85:1.0);
+    g.strokeStyle=on?'#2fa84a':'#d62828';g.lineWidth=S*.8;g.beginPath();g.moveTo((cx+4)*S,(cy+.5)*S);g.lineTo((cx+4+Math.cos(ang)*3)*S,(cy+.5+Math.sin(ang)*3)*S);g.stroke();
+    R(cx+1,cy+7,6,3,on?'#7cff6b':'#3a2020');}
+  // generator
+  R(196,124,56,26,'#4a5458');R(198,126,52,22,'#353d40');disc(212,137,8,'#222');const a=st.clear?t*10:0;for(let k=0;k<3;k++){const an=a+k*2.1;line(212,137,212+Math.cos(an)*7,137+Math.sin(an)*7,'#9ab');}
+  R(228,130,18,4,st.clear?'#7cff6b':'#552020');R(228,138,18,4,st.clear?(Math.sin(t*8)>0?'#7cff6b':'#2a6a2a'):'#331818');
+  // analysis monitor
+  R(258,36,54,38,'#0e1418');R(261,39,48,32,'#101c22');TX('ANALYSIS',285,41,'#7ab',3.4,'center');
+  if(st.p>=4){TX('RENEWABLE ✓',285,51,'#7cff6b',3.8,'center');TX('LOW EMISSIONS ✓',285,60,'#7cff6b',3.6,'center');}else for(let i=0;i<4;i++)R(266,50+i*5,(i*11+17)%36+4,2,'#2a3a44');
+  R(282,74,6,8,'#0e1418');
+  // clipboard
+  R(262,88,40,38,'#a88a5a');R(264,92,36,32,'#fbf8ef');R(276,86,12,4,'#777');TX('CONCLUSION',282,94,'#333',3.2,'center');for(let i=0;i<5;i++)R(268,102+i*4,28-(i%2)*8,1,'#999');
+  if(st.p>=5)A(.25+.2*Math.sin(t*4),()=>R(262,88,40,38,'#7cff6b'));
+  darkOverlay(st,t,.45);
+}
+
+function lockIcon(x,y,open,c){R(x+3,y,10,2,c);R(x+3,y,2,8-(open?4:0),c);R(x+11,y+(open?-4:0),2,8,c);if(open)R(x+11,y-4,2,4,c);R(x,y+8,16,12,c);R(x+7,y+12,2,4,'#071a2a');}
+function sCtrl(t,st){
+  const lit=st.clear?ease((t-st.clearT)/1.4):0;
+  R(0,0,320,180,'#0d1424');for(let i=0;i<6;i++)A(.5,()=>{g.strokeStyle='#1d2c48';g.lineWidth=S;g.beginPath();g.ellipse(160*S,200*S,(120+i*30)*S,(150+i*20)*S,0,Math.PI,2*Math.PI);g.stroke();});
+  g.fillStyle='#141f33';g.beginPath();g.ellipse(160*S,150*S,150*S,30*S,0,0,Math.PI*2);g.fill();g.strokeStyle='#22365a';g.lineWidth=S;g.beginPath();g.ellipse(160*S,150*S,120*S,22*S,0,0,Math.PI*2);g.stroke();
+  // side doors
+  [[14,40],[276,40]].forEach(([x,y])=>{R(x,y,30,70,'#22304a');const up=lit*62;R(x+2,y+2,26,66,'#0a0f18');R(x+2,y+2,26,66-up,'#5b6266');for(let j=y+2;j<y+68-up;j+=4)R(x+2,j,26,1,'#3c4246');if(lit>0)A(lit*.6,()=>R(x+4,y+68-up+2,22,Math.max(0,up-6),'#cfefff'));});
+  // screen
+  R(76,18,168,78,'#2a3550');R(80,22,160,70,'#071a2a');for(let x=84;x<240;x+=8)A(.15,()=>R(x,22,1,70,'#1f6a8a'));
+  TX('SECURITY',160,24,'#6be4ff',4.4,'center');
+  // lock1
+  const p=st.p,open1=p>=2;R(90,32,66,56,'#0b2436');TX('ACCESS CODE',123,35,'#9fdcef',3.6,'center');
+  lockIcon(115,46+(open1?0:0),open1,open1?'#7cff6b':'#ff6b6b');
+  for(let i=0;i<2;i++)R(108+i*16,74,12,6,i<Math.min(p,2)?'#7cff6b':'#3a2020');
+  // lock2 file
+  R(164,32,66,56,'#0b2436');TX('FINAL LOG',197,35,'#9fdcef',3.6,'center');
+  const fs=p>=4?2:p>=3?1:0;const fc=fs===2?'#7cff6b':fs===1?'#ffe08a':'#ff6b6b';
+  R(186,48,22,24,fc);R(188,50,18,20,'#071a2a');R(200,48,8,6,'#0b2436');line(200,48,208,54,fc);
+  if(fs>=1){R(184,46-fs*3,26,4,fc);}for(let i=0;i<4;i++)R(191,55+i*4,12-(i%2)*4,1,fs===2?'#7cff6b':'#556');
+  if(fs===0){R(193,60,8,8,'#ff6b6b');R(195,56,4,4,'#ff6b6b');R(196,62,2,3,'#071a2a');}
+  R(186,76,22,6,fs===2?'#7cff6b':'#3a2020');
+  // consoles
+  R(8,112,64,20,'#18243a');R(248,112,64,20,'#18243a');for(let i=0;i<6;i++){R(14+i*9,118,5,3,(Math.sin(t*3+i)>0)?'#6be4ff':'#1f3a5a');R(254+i*9,118,5,3,(Math.sin(t*2.6+i)>0)?'#ff6b6b':'#3a1f2a');}
+  // chair
+  R(150,100,20,24,'#1f2a3f');R(152,102,16,20,'#2a3a55');R(146,122,28,5,'#1f2a3f');R(158,127,4,10,'#1a2233');R(150,137,20,2,'#1a2233');
+  if(lit>0)A(lit*.25,()=>R(0,0,320,180,'#cfefff'));
+  if(!st.clear){const pp=(Math.sin(t*4)+1)/2;A(.1*pp,()=>R(0,0,320,180,'#ff2020'));disc(160,10,3,pp>.5?'#ff3b3b':'#5a1010');}
+}
+const SC={class:sClass,lobby:sLobby,lab1:sLab1,lab2:sLab2,lab3:sLab3,ctrl:sCtrl};
+
+/* ============ 상태 ============ */
+let pname='';
+const DOUBLE=['남궁','황보','제갈','선우','독고','사공','서문','동방'];
+const masked=()=>{const n=pname;if(!n)return '';const sur=(n.length>=3&&DOUBLE.includes(n.slice(0,2)))?n.slice(0,2):n.slice(0,1);return sur+'○'.repeat(Math.max(1,n.length-sur.length));};
+let cls=0,mode='title',timeLeft=1200,elapsed=0,penalties=0,exts=0,running=false,room=-1,cur=0,lastT=now();
+const hud=$('hud'),dlg=$('dlg'),qm=$('qm');
+
+/* HUD 아이콘 */
+document.querySelectorAll('.rec canvas').forEach((c,i)=>{const x=c.getContext('2d');const [rows,pal,s]=ICONS[i];SP(rows,(24-rows[0].length*s)/2,(16-rows.length*s)/2,pal,s,x);});
+const setRec=i=>document.querySelectorAll('.rec')[i].classList.add('on');
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+function updHud(){$('btime').textContent=fmt(timeLeft);$('bfill').style.width=Math.max(0,Math.min(100,timeLeft/1200*100))+'%';const low=timeLeft<=300;hud.classList.toggle('low',low);$('vign').classList.toggle('on',low&&running);}
+
+/* ============ 대화 ============ */
+let queue=[],qi=0,onDone=null,typing=false,full='',tick=null;
+const NAMES={sys:'SYSTEM',guide:'안내 음성',rec1:'▶ REC · 소장의 음성 기록 #1',rec2:'▶ REC · 소장의 음성 기록 #2',rec3:'▶ REC · 소장의 음성 기록 #3',rec4:'▶ REC · 소장의 음성 기록 #4 (마지막)'};
+function run(steps,done){queue=steps;qi=0;onDone=done;mode='dialog';next();}
+function next(){
+  if(qi>=queue.length){dlg.hidden=true;const d=onDone;onDone=null;d&&d();return;}
+  const s=queue[qi++];
+  if(typeof s==='function'){const w=s();if(w){mode='busy';dlg.hidden=true;setTimeout(()=>{mode='dialog';next();},w);}else next();return;}
+  let [who,text]=s;if(typeof text==='function')text=text();
+  dlg.className=who===''?'narr':who.startsWith('rec')?'recd':who;$('toast').className='';$('dname').textContent=NAMES[who]||'';
+  dlg.hidden=false;full=text;let i=0;typing=true;$('dtext').textContent='';$('dnext').hidden=true;clearInterval(tick);
+  tick=setInterval(()=>{i+=2;$('dtext').textContent=full.slice(0,i);if(i%6===0&&who!=='')beep(who==='sys'?1200:who.startsWith('rec')?520:800,.015,'square',.015);if(i>=full.length){clearInterval(tick);typing=false;$('dnext').hidden=false;}},28);
+}
+function advance(){if(mode!=='dialog')return;if(typing){clearInterval(tick);typing=false;$('dtext').textContent=full;$('dnext').hidden=false;}else next();}
+dlg.addEventListener('click',e=>{e.stopPropagation();advance();});
+
+/* ============ 연출 ============ */
+const fade=(on)=>$('fade').classList.toggle('on',on);
+const setScene=(name,st={})=>{scene={name,st};};
+let toastT=null;
+function toast(msg,kind=''){const el=$('toast');el.className='show '+kind;el.textContent=msg;clearTimeout(toastT);toastT=setTimeout(()=>el.className=kind,3400);}
+function card(a,b){$('c1').textContent=a;$('c2').textContent=b;$('card').hidden=false;}
+function whiteTo(fn){$('white').classList.add('on');beep(300,.6,'sine',.04,900);setTimeout(()=>{fn();$('white').classList.remove('on');},700);}
+function shakeStage(){const s=$('stage');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake');}
+
+/* ============ 진행 ============ */
+const prologue=[
+  ()=>{setScene('class',{});return 0;},
+  ['','진로 체험 시간. 책상마다 VR 헤드셋이 하나씩 놓여 있다.'],
+  ['','칠판에는 이렇게 적혀 있다.\n"2026 미래 직업 체험 — 수도공고 그린에너지 연구동 VR 견학"'],
+  ['','헤드셋을 쓰자 눈앞이 하얗게 번진다.'],
+  ()=>{whiteTo(()=>setScene('lobby',{mode:'normal'}));return 1500;},
+  ['','유리 천장으로 햇빛이 쏟아지고, 벽 한 면이 초록 식물로 덮여 있다.'],
+  ['guide','2040 수도공고 그린에너지 연구동에 오신 것을 환영합니다. 이곳은 자연에서 찾은 방법으로 환경 문제를 해결하는 연구소입니다.'],
+  ()=>{let n=0;const f=setInterval(()=>{scene.st.mode=n%2?'normal':'alert';n++;beep(90+n*20,.05,'sawtooth',.04);if(n>7){clearInterval(f);scene.st.mode='alert';shakeStage();sAlarm();}},110);return 1500;},
+  ['','지지직—\n조명이 한꺼번에 꺼지고 빨간 경고등이 돈다. 사방에서 철문이 쾅, 쾅 닫힌다.'],
+  ['sys','경고. 주 전원 차단. 비상 배터리로 전환합니다.'],
+  ['sys','보안 오류로 연구 기록 세 개가 손상되었습니다. 기록이 복원될 때까지 모든 출입문이 잠깁니다.'],
+  ['sys','비상 배터리 잔량 20분. 배터리가 모두 닳으면 로그아웃할 수 없습니다.'],
+  ['sys','잘못된 데이터를 입력하면 배터리가 1분씩 소모됩니다.'],
+  ()=>{scene.st.mapBlink=true;return 0;},
+  ['','로비 벽의 안내도에서 연구실 세 곳이 빨갛게 깜빡인다.\nLAB 1 플라스틱 분해 연구실 · LAB 2 오염된 토양 연구실 · LAB 3 연료 연구실'],
+];
+function startGame(){
+  $('title').hidden=true;
+  run(prologue,()=>{hud.hidden=false;updHud();toast('비상 배터리 20:00 — 타이머 시작','sys');sAlarm();setTimeout(()=>enterRoom(0),1200);mode='busy';});
+}
+function enterRoom(i){
+  room=i;cur=0;const Rm=ROOMS[i];mode='busy';fade(true);
+  setTimeout(()=>{setScene(Rm.scene,{p:0,clear:false});$('hroom').textContent=Rm.hud;card(Rm.c1,Rm.c2);fade(false);beep(440,.2,'square',.04,220);
+    setTimeout(()=>{$('card').hidden=true;run(Rm.intro,startPlay);},1700);},600);
+}
+function startPlay(){mode='play';running=true;showHint();}
+function showHint(){const Rm=ROOMS[room];const h=$('hint');h.hidden=false;h.textContent=`▶ 반짝이는 곳을 클릭하세요 · ${Rm.unit} ${cur}/${Rm.qs.length}`;}
+
+/* 문제창 */
+let tried=[];
+function openQ(){
+  const Rm=ROOMS[room],q=Rm.qs[cur];mode='question';tried=[];$('hint').hidden=true;
+  $('qlabel').textContent=q.label;$('qroom').textContent=Rm.c1;$('qsys').textContent='SYSTEM: '+q.sys;$('qwarn').textContent='';
+  $('qprompt').textContent=q.prompt;const se=$('qsent');se.hidden=!q.sent;se.textContent=q.sent||'';
+  $('qopts').innerHTML=q.opts.map((o,i)=>`<button type="button" data-i="${i}"><span class="k">${NUM[i]}</span><span></span></button>`).join('');
+  [...$('qopts').children].forEach((b,i)=>{b.lastChild.textContent=q.opts[i];b.addEventListener('click',()=>answer(i));});
+  qm.hidden=false;beep(880,.05);
+}
+function answer(i){
+  if(mode!=='question')return;const Rm=ROOMS[room],q=Rm.qs[cur],btn=$('qopts').children[i];if(!btn||tried.includes(i))return;
+  if(i===q.a){
+    mode='busy';btn.classList.add('good');sGood();
+    const wait=q.shatter?1100:650;if(q.shatter)setTimeout(()=>btn.classList.add('shatter'),250);
+    setTimeout(()=>{qm.hidden=true;solve(q);},wait);
+  }else{
+    tried.push(i);btn.classList.add('bad');sBad();penalties++;timeLeft-=60;updHud();
+    const b=$('qbox');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
+    $('redf').classList.add('on');setTimeout(()=>$('redf').classList.remove('on'),260);
+    $('qwarn').textContent='SYSTEM: '+Rm.wrong[(penalties-1)%2];
+    if(timeLeft<=0)timeOver();
+  }
+}
+function applyReact(){const st=scene.st,t=now();st.p=cur+1;
+  if(room===0){if(cur===0)st.cupT=t;if(cur===1)st.mapT=t;}
+  if(room===1){st['t'+(cur+1)]=t;}
+  if(room===2){st['t'+(cur+1)]=t;if(cur===4){setRec(2);const r=$('recs');r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash');}}
+}
+function solve(q,silent){
+  applyReact();cur++;const Rm=ROOMS[room];
+  if(!silent)toast(q.react);
+  if(cur>=Rm.qs.length){mode='busy';$('hint').hidden=true;setTimeout(()=>clearRoom(),silent?200:3000);}
+  else{mode='play';showHint();}
+}
+function clearRoom(){
+  const Rm=ROOMS[room];running=false;$('vign').classList.remove('on');
+  const st=scene.st;st.clear=true;st.clearT=now();sClear();if(room<3)setRec(room);
+  const steps=Rm.clear.slice();
+  run(steps,()=>{if(room<3)enterRoom(room+1);else epilogue();});
+}
+function epilogue(){
+  mode='busy';fade(true);
+  setTimeout(()=>{setScene('lobby',{mode:'ep'});$('hroom').textContent='로비';fade(false);
+    run([
+      ['','출구로 가는 길, 로비 벽에 \'초대 소장\' 액자가 걸려 있다. 사진은 빛에 가려 얼굴이 보이지 않는다.'],
+      ['',()=>`액자 아래에 작은 글씨가 적혀 있다.\n초대 소장 ${masked()} · 수도전기공업고등학교 2026년 입학 · 1학년 ${cls}반`],
+      ['',()=>`걸음이 저절로 멈춘다. 1학년 ${cls}반, 그리고 ${masked()}.\n설마… 이건 나의 미래?`],
+      ['sys','견학을 종료합니다. 2040년에 다시 만나요.'],
+      ()=>{whiteTo(()=>{setScene('class',{ep:true});hud.hidden=true;});return 1500;},
+      ['','헤드셋을 벗는다. 교탁 위에 선생님 커피 컵이 놓여 있다.'],
+    ],finale);},700);
+}
+function finale(){mode='finale';const f=$('finale');f.hidden=false;requestAnimationFrame(()=>f.classList.add('on'));beep(523,.4,'sine',.04);setTimeout(()=>beep(784,.6,'sine',.04),300);}
+$('finale').addEventListener('click',()=>{if(mode!=='finale')return;mode='result';showResult();});
+function showResult(){$('finale').hidden=true;
+  const play=elapsed,fin=play+penalties*60;
+  $('rcls').textContent=`1학년 ${cls}반 ${pname}`;
+  $('rt').innerHTML='';const rows=[['플레이 시간',fmt(play)],[`오답 ${penalties}회 × 1분`,'+ '+fmt(penalties*60)]];if(exts)rows.push(['비상 충전 (+5분)',`${exts}회`]);
+  rows.forEach(([a,b])=>{const x=document.createElement('span');x.textContent=a;const y=document.createElement('span');y.textContent=b;$('rt').append(x,y);});
+  $('rfinal').textContent=fmt(fin);$('result').hidden=false;sClear();
+}
+let prevMode='play';
+function timeOver(){running=false;prevMode=mode==='busy'?'question':mode;mode='over';timeLeft=0;updHud();$('over').hidden=false;sAlarm();}
+$('ext').addEventListener('click',()=>{timeLeft=300;exts++;$('over').hidden=true;updHud();mode=qm.hidden?'play':'question';running=true;});
+$('restart').addEventListener('click',()=>location.reload());
+$('again').addEventListener('click',()=>location.reload());
+
+/* 선생님용: Shift + → 현재 방 문제 건너뛰기 */
+function skipRoom(){if(!(mode==='play'||mode==='question'))return;qm.hidden=true;const Rm=ROOMS[room];while(cur<Rm.qs.length-1){applyReact();cur++;}mode='busy';solve(Rm.qs[cur],true);toast('선생님 건너뛰기: 이 방의 남은 문제를 통과했어요.','sys');}
+
+/* ============ 입력 ============ */
+const toLogical=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)/r.width*320,(e.clientY-r.top)/r.height*180];};
+const inHs=(p,hs)=>p[0]>=hs[0]-3&&p[0]<=hs[0]+hs[2]+3&&p[1]>=hs[1]-3&&p[1]<=hs[1]+hs[3]+3;
+cv.addEventListener('click',e=>{
+  if(mode==='dialog'){advance();return;}
+  if(mode!=='play')return;const p=toLogical(e),Rm=ROOMS[room];
+  if(inHs(p,Rm.qs[cur].hs)){openQ();return;}
+  if(Rm.qs.some((q,i)=>i>cur&&inHs(p,q.hs)))toast('잠겨 있어요. 반짝이는 곳부터 복원하세요.','bad');
+});
+cv.addEventListener('mousemove',e=>{cv.style.cursor=(mode==='dialog'||(mode==='play'&&inHs(toLogical(e),ROOMS[room].qs[cur].hs)))?'pointer':'default';});
+document.addEventListener('keydown',e=>{
+  if(e.shiftKey&&e.key==='ArrowRight'){e.preventDefault();skipRoom();return;}
+  if(mode==='dialog'&&(e.key===' '||e.key==='Enter')){e.preventDefault();advance();return;}
+  if(mode==='question'){const n=parseInt(e.key,10);if(n>=1&&n<=ROOMS[room].qs[cur].opts.length)answer(n-1);}
+  if(mode==='finale'&&(e.key===' '||e.key==='Enter')){mode='result';showResult();}
+});
+$('mute').addEventListener('click',()=>{muted=!muted;$('mute').textContent=muted?'SOUND OFF':'SOUND ON';});
+
+/* 타이틀 */
+$('cls').innerHTML=Array.from({length:6},(_,i)=>`<button type="button" data-c="${i+5}">${i+5}</button>`).join('');
+const canGo=()=>cls&&$('nm').value.trim().length>0;
+const updGo=()=>{$('go').disabled=!canGo();};
+$('cls').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cls=+b.dataset.c;[...$('cls').children].forEach(x=>x.classList.toggle('on',x===b));updGo();beep(660,.04);});
+$('nm').addEventListener('input',updGo);
+$('nm').addEventListener('keydown',e=>{if(e.key==='Enter'&&canGo())$('go').click();});
+$('go').addEventListener('click',()=>{if(!canGo())return;pname=$('nm').value.trim().replace(/\s+/g,'');$('nm').blur();beep(440,.1);startGame();});
+
+/* ============ 루프 ============ */
+function loop(){
+  const t=now(),dt=Math.min(.25,t-lastT);lastT=t;
+  if(running&&(mode==='play'||mode==='question')){timeLeft-=dt;elapsed+=dt;if(timeLeft<=0)timeOver();}
+  if(!hud.hidden)updHud();
+  g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;
+  try{SC[scene.name](t,scene.st);}catch(err){console.error(err);}
+  if(mode==='play'&&room>=0)marker(ROOMS[room].qs[cur].hs,t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
