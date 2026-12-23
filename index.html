@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Youme's Archive</title>
+<meta name="description" content="수도공고 영어 시간에 함께 하는 게임 모음">
+
+<script>
+/* ============================================================
+   여기만 고치면 됩니다.
+
+   [게임 추가]  GAMES 안의 한 줄을 복사해서 내용을 바꾸세요.
+     folder : 들어갈 폴더 (아래 FOLDERS의 id)
+     sub    : 들어갈 하위 폴더 (subs의 id)
+     title  : 파일 이름
+     desc   : 짧은 설명
+     tag    : 종이 왼쪽 위 글자 (없으면 "")
+     url    : 게임 위치
+              · 이 저장소에 올린 게임  → "games/폴더이름/"
+              · Netlify 등 다른 곳     → "https://주소.netlify.app"
+     art    : 그림 이름 (없으면 지우세요. 제목 첫 글자가 나옵니다)
+
+   아직 올리지 않은 게임은 자동으로 "준비 중"이 됩니다.
+   ============================================================ */
+const PAGE = {
+  title: "Youme's Archive",
+  footer: "만든이: 윰이쌤 🙂"
+};
+
+/* 폴더와 하위 폴더(subs)
+     교과서가 늘어나면 Class의 subs에 한 줄을 추가하세요.
+     게임이 하나도 없는 하위 폴더는 화면에 나오지 않습니다.
+     book : 교과서 이름이나 출판사. 적으면 이름 옆에 함께 나옵니다. */
+const FOLDERS = [
+  { id: "all",   name: "All",   color: "#cdc6f2" },
+  { id: "class", name: "Class", color: "#f7c3bd", subs: [      // 수업
+    { id: "ce1", name: "Common English 1", book: "" },         // 공통영어1
+    { id: "ce2", name: "Common English 2", book: "" }          // 공통영어2
+  ] },
+  { id: "play",  name: "Play",  color: "#bfe3cb", subs: [      // 오락
+    { id: "word",     name: "Words" },
+    { id: "cross",    name: "Crossword" },
+    { id: "together", name: "Together" }
+  ] }
+];
+
+const GAMES = [
+  { folder: "class", sub: "ce2",      title: "88.7 MHz 마지막 방송", desc: "사라진 라디오 진행자 찾기",       tag: "1과", url: "https://frabjous-custard-655cde.netlify.app/",   art: "radio" },
+  { folder: "class", sub: "ce2",      title: "IN A NUTSHELL",        desc: "견습 탐정의 첫 사건",             tag: "2과", url: "https://startling-baklava-46488b.netlify.app/", art: "lens" },
+  { folder: "class", sub: "ce2",      title: "The Fading Tiger",     desc: "사라지는 호랑이의 줄무늬 되찾기", tag: "3과", url: "games/common-english-2/lesson3/",              art: "tiger" },
+  { folder: "class", sub: "ce2",      title: "LOCKDOWN 2040",        desc: "배터리가 끝나기 전에 연구동 탈출", tag: "4과", url: "games/common-english-2/lesson4/",              art: "battery" },
+
+  { folder: "play",  sub: "word",     title: "워드 스택",            desc: "알파벳 블록을 쌓아 단어 완성",    tag: "",    url: "https://enchanting-boba-ec47db.netlify.app/",   art: "blocks" },
+  { folder: "play",  sub: "word",     title: "SUDO-BOGGLE",          desc: "글자판에서 단어 찾기",            tag: "",    url: "https://shimmering-llama-77a74e.netlify.app/",  art: "dice" },
+  { folder: "play",  sub: "word",     title: "단어 로또",            desc: "내가 고른 단어가 뽑힐까?",        tag: "",    url: "games/lotto/",                                 art: "lotto" },
+
+  { folder: "play",  sub: "together", title: "Sudo Telestration",    desc: "그리면서 즐기는 텔레파시 게임",   tag: "",    url: "https://storied-monstera-ffbec3.netlify.app/",  art: "draw" }
+];
+/* ===================== 고치는 곳 끝 ========================= */
+</script>
+
+<style>
+/* 글꼴: 둘기마요고딕 (제작 둘기마요) */
+@font-face{font-family:Dovemayo_gothic;src:url(https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302@1.1/Dovemayo_gothic.woff2) format("woff2");font-weight:normal;font-display:swap}
+:root{color-scheme:light;--ink:#2f2a4a;--soft:#5f5a7c;--desk:#f5f4fa;--paper:#fff;--c:#cdc6f2}
+*{box-sizing:border-box;margin:0}
+body{background:var(--desk);color:var(--ink);font-family:Dovemayo_gothic,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.page{max-width:1040px;margin:auto;padding:clamp(28px,6vw,64px) clamp(12px,3vw,32px) 32px}
+header{padding:0 8px;margin-bottom:clamp(24px,4vw,40px)}
+h1{font-weight:400;font-size:clamp(36px,7vw,58px);line-height:1.2;letter-spacing:-.02em}
+
+/* 폴더 탭 */
+#tabs{display:flex;gap:4px;padding:0 clamp(8px,2vw,20px);align-items:flex-end}
+.tab{font:inherit;font-size:clamp(15px,2.3vw,20px);color:var(--ink);background:var(--c);border:0;cursor:pointer;
+  height:44px;padding:0 clamp(9px,2.4vw,24px);border-radius:12px 12px 0 0;white-space:nowrap;box-shadow:inset 0 -7px 7px -7px rgba(47,42,74,.28)}
+.tab:hover{height:48px}
+.tab[aria-pressed=true]{height:54px;box-shadow:none}
+
+/* 하위 폴더 */
+#subs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:clamp(22px,3vw,32px)}
+#subs:empty{display:none}
+.sub{font:inherit;font-size:clamp(15px,2vw,17px);color:var(--ink);background:rgba(255,255,255,.42);border:0;border-radius:8px;min-height:40px;padding:6px 14px;cursor:pointer}
+.sub:hover{background:rgba(255,255,255,.7)}
+.sub[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 2px rgba(47,42,74,.22)}
+.group{grid-column:1/-1;font-size:21px;line-height:1.2}
+.group:not(:first-child){margin-top:10px}
+.empty{grid-column:1/-1;font-size:18px;padding:28px 0}
+
+/* 폴더 몸통 */
+#folder{background:var(--c);border-radius:18px;padding:clamp(22px,4vw,44px) clamp(14px,3.6vw,40px) clamp(28px,4vw,48px);min-height:430px}
+#files{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:clamp(24px,3.4vw,38px) clamp(14px,2.6vw,30px)}
+.file{display:block;color:inherit;text-decoration:none;border-radius:6px}
+.sheet{display:block;position:relative;aspect-ratio:4/4.7;filter:drop-shadow(0 2px 2px rgba(47,42,74,.2));transition:transform .16s}
+.sheet::before{content:"";position:absolute;inset:0;background:var(--paper);border-radius:4px;clip-path:polygon(0 0,calc(100% - 30px) 0,100% 30px,100% 100%,0 100%)}
+.sheet::after{content:"";position:absolute;top:0;right:0;width:30px;height:30px;background:var(--g);clip-path:polygon(0 0,100% 100%,0 100%);border-radius:0 0 0 5px;filter:brightness(.9)}
+.sheet svg{position:absolute;left:15%;top:20%;width:70%;height:auto;aspect-ratio:1}
+.tag{position:absolute;left:12px;top:8px;font-size:17px}
+.name{display:block;margin-top:12px;font-size:19px;line-height:1.3}
+.desc{display:block;margin-top:3px;font-size:15px;line-height:1.45}
+a.file:hover .sheet{transform:translateY(-6px)}
+.file.wait .sheet::before{background:rgba(255,255,255,.62)}
+.file.wait svg{opacity:.35}
+.stamp{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:16px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+footer{text-align:center;color:var(--soft);font-size:14px;margin-top:28px}
+#files.open .sheet{animation:up .24s ease-out}
+@keyframes up{from{transform:translateY(16px)}}
+@media(max-width:430px){#files{grid-template-columns:repeat(2,minmax(0,1fr))}#tabs{gap:3px;padding:0 6px}}
+@media(prefers-reduced-motion:reduce){#files.open .sheet{animation:none}.sheet{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header><h1 id="title"></h1></header>
+  <main>
+    <nav id="tabs" aria-label="게임 폴더"></nav>
+    <section id="folder" aria-label="게임 파일"><div id="subs" role="group" aria-label="하위 폴더"></div><ul id="files"></ul></section>
+  </main>
+  <footer id="foot"></footer>
+</div>
+
+<script>
+/* ---------- 그림 ---------- */
+const L = (x, y, t, s = 14) => `<text x="${x}" y="${y}" font-size="${s}" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#2f2a4a" stroke="none">${t}</text>`;
+const box = (x, y, w, f = "var(--g)", t = "") => `<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="2" fill="${f}"/>` + (t ? L(x + w / 2, y + w / 2 + 1, t, w * .62) : "");
+const grid = (rows, w, x0, y0) => rows.map((r, j) => [...r].map((c, i) => c === "." ? "" : box(x0 + i * w, y0 + j * w, w, "var(--g)", c)).join("")).join("");
+const G = 'fill="var(--g)"', N = 'fill="none"', K = 'fill="#2f2a4a" stroke="none"';
+const ART = {
+  radio: `<path d="M28 34 70 12" ${N}/><rect x="10" y="34" width="80" height="50" rx="7" ${G}/><circle cx="32" cy="62" r="13" fill="#fff"/><circle cx="32" cy="62" r="4" ${K}/><path d="M54 48h26M58 48v6M64 48v4M70 48v6M76 48v4M67 43v14" ${N}/><circle cx="60" cy="71" r="4" fill="#fff"/><circle cx="75" cy="71" r="4" fill="#fff"/>`,
+  lens: `<path d="M62 62 88 88" stroke-width="8" ${N}/><circle cx="42" cy="42" r="31" ${G}/><path d="M25 43 42 28l17 15M29 41v17h26V41" fill="#fff"/><path d="M38 58V48h8v10" ${N}/>`,
+  tiger: `<path d="M17 38C8 16 26 12 34 22q16-6 32 0c8-10 26-6 17 16 10 32-10 50-33 50S7 70 17 38Z" ${G}/><path d="M50 19v14M40 21l3 10M60 21l-3 10M13 54l13 3M14 66l12-1M87 54l-13 3M86 66l-12-1" ${N}/><circle cx="36" cy="50" r="4" ${K}/><circle cx="64" cy="50" r="4" ${K}/><path d="M44 62h12l-6 7Z" ${K}/><path d="M50 68q-3 9-12 6M50 68q3 9 12 6" ${N}/>`,
+  battery: `<rect x="8" y="28" width="76" height="44" rx="7" fill="#fff"/><path d="M88 42v16" stroke-width="7" ${N}/><rect x="15" y="35" width="19" height="30" rx="2" ${G}/><path d="M56 34 43 53h10l-4 14 14-20H52Z" ${G}/>`,
+  blocks: box(10, 68, 20, "var(--g)", "W") + box(30, 68, 20, "var(--g)", "O") + box(50, 68, 20, "#fff", "R") + box(70, 68, 20, "#fff", "D") + box(10, 48, 20, "var(--g)", "A") + box(70, 48, 20, "#fff", "E") + box(40, 8, 20, "var(--g)", "★") + `<path d="M50 34v18M44 47l6 6 6-6" ${N}/>`,
+  dice: ["CAT", "ESR", "NID"].map((r, j) => [...r].map((c, i) => `<rect x="${11 + i * 27}" y="${11 + j * 27}" width="24" height="24" rx="5" fill="${j === 0 ? "var(--g)" : "#fff"}"/>` + L(23 + i * 27, 24 + j * 27, c, 15)).join("")).join(""),
+  lotto: `<circle cx="50" cy="27" r="19" ${G}/>${L(50, 28, "7", 19)}<circle cx="28" cy="66" r="19" fill="#fff"/>${L(28, 67, "12", 19)}<circle cx="72" cy="66" r="19" ${G}/>${L(72, 67, "3", 19)}`,
+  crossA: grid(["WORLD", "...A.", "...N.", "...E."], 18, 5, 14),
+  crossB: grid(["YOUTH", "....O", "....P", "....E"], 18, 5, 14),
+  draw: `<rect x="10" y="18" width="66" height="70" rx="4" fill="#fff"/><path d="M20 18v-7M32 18v-7M44 18v-7M56 18v-7M68 18v-7" ${N}/><path d="M20 70q8-34 18-14t14-6 12 6" ${N}/><path d="M60 66 84 34l9 7-24 32-11 4Z" ${G}/>`,
+  ask: `<path d="M12 14h58v38H36L22 64V52H12Z" ${G}/>${L(41, 34, "Yes?", 19)}<path d="M88 46H50v28h20l10 11V74h8Z" fill="#fff"/>${L(69, 61, "No", 16)}`,
+  speaker: `<path d="M12 38h18l24-20v64L30 62H12Z" ${G}/><path d="M65 36q9 14 0 28M76 26q17 24 0 48" ${N}/>`,
+  write: `<path d="M34 60V14l32-7v44" ${N}/><ellipse cx="25" cy="60" rx="10" ry="8" ${G}/><ellipse cx="57" cy="51" rx="10" ry="8" ${G}/><path d="M10 88h20M38 88h12M58 88h32" stroke-width="4" ${N}/>`
+};
+
+/* ---------- 화면 ---------- */
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+document.title = $("title").textContent = PAGE.title;
+$("foot").textContent = PAGE.footer;
+const missing = new Set();
+
+const label = u => u.name + (u.book ? ` (${u.book})` : "");
+const go = hash => { history.replaceState(null, "", "#" + hash); draw(true); };
+
+function file(g) {
+  const wait = !g.url || missing.has(g.url);
+  const a = el(wait ? "div" : "a", "file" + (wait ? " wait" : ""));
+  if (!wait) a.href = g.url;
+  a.style.setProperty("--g", (FOLDERS.find(f => f.id === g.folder) || FOLDERS[0]).color);
+  const s = el("span", "sheet");
+  s.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true" stroke="#2f2a4a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${ART[g.art] || ""}</svg>`;
+  if (!ART[g.art]) { s.firstChild.innerHTML = `<circle cx="50" cy="50" r="36" ${G}/>` + L(50, 52, "", 38); s.querySelector("text").textContent = [...g.title][0]; }
+  if (g.tag) s.append(el("span", "tag", g.tag));
+  if (wait) s.append(el("span", "stamp", "준비 중"));
+  a.append(s, el("span", "name", g.title), el("span", "desc", g.desc));
+  const li = el("li"); li.append(a); return li;
+}
+
+function draw(animate) {
+  const [id, subId] = location.hash.slice(1).split("/");   // 예: #class/ce2
+  const now = FOLDERS.find(f => f.id === id) || FOLDERS[0];
+  const subs = (now.subs || []).filter(u => GAMES.some(g => g.folder === now.id && g.sub === u.id)), sub = subs.find(u => u.id === subId);
+  $("folder").style.setProperty("--c", now.color);
+  [...$("tabs").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.id === now.id));
+
+  // 하위 폴더 버튼
+  $("subs").replaceChildren(...(subs.length ? [null, ...subs] : []).map(u => {
+    const b = el("button", "sub", u ? label(u) : "All");
+    b.type = "button"; b.setAttribute("aria-pressed", u === (sub || null));
+    b.onclick = () => { const i = [...$("subs").children].indexOf(b); go(now.id + (u ? "/" + u.id : "")); $("subs").children[i].focus(); };
+    return b;
+  }));
+
+  // 파일: 폴더 전체를 볼 때는 하위 폴더별로 묶어서 보여 준다
+  const games = GAMES.filter(g => (now.id === "all" || g.folder === now.id) && (!sub || g.sub === sub.id));
+  const groups = sub ? [] : subs.map(u => [u, games.filter(g => g.sub === u.id)]).filter(x => x[1].length);
+  const items = groups.length > 1
+    ? [...games.filter(g => !subs.some(u => u.id === g.sub)).map(file), ...groups.flatMap(([u, gs]) => [el("li", "group", label(u)), ...gs.map(file)])]
+    : games.map(file);
+  const list = $("files");
+  list.replaceChildren(...(items.length ? items : [el("li", "empty", "아직 게임이 없어요.")]));
+  list.classList.remove("open");
+  if (animate) { void list.offsetWidth; list.classList.add("open"); }
+}
+
+FOLDERS.forEach(f => {
+  const b = el("button", "tab", f.name);
+  b.type = "button"; b.dataset.id = f.id; b.style.setProperty("--c", f.color);
+  b.onclick = () => go(f.id);
+  $("tabs").append(b);
+});
+addEventListener("hashchange", () => draw(true));
+draw();
+
+/* 이 저장소 안의 게임이 실제로 올라와 있는지 확인 → 없으면 "준비 중" */
+if (location.protocol.startsWith("http")) {
+  Promise.all(GAMES.filter(g => g.url && !/^https?:/.test(g.url)).map(g =>
+    fetch(g.url, { method: "HEAD", cache: "no-cache" }).then(r => { if (r.status === 404) missing.add(g.url); }).catch(() => {})
+  )).then(() => { if (missing.size) draw(); });
+}
+</script>
+</body>
+</html>
